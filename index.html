@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kociorozec v1.1 -->
+<!-- Kociorozec v1.2 -->
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
@@ -39,7 +39,7 @@ const RAIN = ['#ff5d6c', '#ffb14d', '#ffe74d', '#6fdc73', '#5db9ff', '#b78cff'];
 const GRAV = 1900, JUMPV = -740, MOVE = 280, FEET = 20, MAXSTARS = 10;
 const LANES = [210, 290, 370];
 const FOODS = ['fish', 'milk', 'leg', 'bowl'];
-const VERSION = '1.1';
+const VERSION = '1.2';
 const REALMS = [
   { name: 'Chmurkowa Łąka', icon: '☁️', sky: ['#7ec8ff', '#b8e6ff', '#ffe4f1'], trap: .16, speed: 0, deco: [] },
   { name: 'Dżungla Detektywów', icon: '🌴', sky: ['#3fae7f', '#9fe0ac', '#fff3b0'], trap: .17, speed: 15, moving: .4, steak: true, deco: ['palm', 'giraffe', 'lion'] },
@@ -78,6 +78,9 @@ let cat, clouds, items, parts, pops, balloons, fishies, pumps, deco, banner;
 let balT, fishT, pumpT, decoT, dieT = 0;
 let lastC = null, lastLane = 1, sinceTrap = 0, nextGap = 50;
 const keys = {};
+const storeGet = k => { try { return +localStorage.getItem('kocio_' + k) || 0; } catch (e) { return 0; } };
+const storeSet = (k, v) => { try { localStorage.setItem('kocio_' + k, v); } catch (e) {} };
+let breakUntil = storeGet('break'), played = storeGet('played'), saveT = 5;
 
 function newLane(l) {
   return Math.max(0, Math.min(2, l + [-1, 0, 0, 0, 1][(Math.random() * 5) | 0]));
@@ -178,10 +181,19 @@ function update(dt) {
   t += dt;
   const r = realmOf(score);
   if (r !== realm) {
-    realm = r; banner = { t: 3 };
+    realm = r; banner = { t: 3, txt: REALMS[r].icon + '  ' + REALMS[r].name + '  ' + REALMS[r].icon };
     fanfare(); burst(cat.x, cat.y - 40, '#ffd54d', 18);
   }
   if (banner) banner.t -= dt;
+
+  played += dt;
+  saveT -= dt;
+  if (saveT <= 0) { storeSet('played', Math.floor(played)); saveT = 5; }
+  if (played >= 600 && !breakUntil) {
+    breakUntil = Date.now() + 30 * 60e3;
+    storeSet('break', breakUntil);
+    banner = { t: 5, txt: '🧘  Już 10 minut! Po tej rundce — przerwa' };
+  }
   const R = REALMS[realm];
   world = Math.min(240, 130 + t * 2.2 + R.speed);
 
@@ -862,17 +874,17 @@ function drawHUD() {
 
 function drawBanner() {
   if (!banner || banner.t <= 0) return;
-  const R = REALMS[realm];
+  const txt = banner.txt || (REALMS[realm].icon + '  ' + REALMS[realm].name + '  ' + REALMS[realm].icon);
   const inT = 3 - banner.t;
   const a = Math.min(1, banner.t / .8) * Math.min(1, inT / .25);
   ctx.save();
   ctx.globalAlpha = a;
   ctx.textAlign = 'center';
-  ctx.font = 'bold 44px "Chalkboard SE","Comic Sans MS",cursive';
+  ctx.font = 'bold 40px "Chalkboard SE","Comic Sans MS",cursive';
   ctx.lineWidth = 7; ctx.strokeStyle = '#8a4fff'; ctx.lineJoin = 'round';
-  ctx.strokeText(R.icon + '  ' + R.name + '  ' + R.icon, W / 2, H * .3 - (1 - a) * 20);
+  ctx.strokeText(txt, W / 2, H * .3 - (1 - a) * 20);
   ctx.fillStyle = '#fff';
-  ctx.fillText(R.icon + '  ' + R.name + '  ' + R.icon, W / 2, H * .3 - (1 - a) * 20);
+  ctx.fillText(txt, W / 2, H * .3 - (1 - a) * 20);
   ctx.restore();
   ctx.textAlign = 'left';
 }
@@ -958,6 +970,13 @@ function draw() {
     [score >= 100 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
     ['Naciśnij SPACJĘ, żeby zagrać znowu', 24, '#8a4fff', 90],
   ]);
+  else if (state === 'break') overlay([
+    ['🧘 Przerwa na zdrowie!', 40, '#3fae7f', -95],
+    ['Za długo siedzisz przy komputerze —', 22, '#5a3d7a', -42],
+    ['to niezdrowe dla kotków i ludzi!', 22, '#5a3d7a', -16],
+    ['Wróć za ' + Math.max(1, Math.ceil((breakUntil - Date.now()) / 60000)) + ' min 🐾', 26, '#e0509a', 28],
+    ['popatrz w dal, rozciągnij się, wypij wody', 17, '#9a8ab5', 66],
+  ]);
 }
 
 let last = performance.now();
@@ -965,18 +984,24 @@ function loop(now) {
   const dt = Math.min(.04, (now - last) / 1000);
   last = now;
   if (state === 'play' || state === 'dying') update(dt);
-  else t += dt;
+  else { t += dt; if (state === 'break' && Date.now() >= breakUntil) state = 'menu'; }
   draw();
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
+function tryStart() {
+  if (Date.now() < breakUntil) { state = 'break'; return; }
+  if (breakUntil > 0) { breakUntil = 0; played = 0; storeSet('break', 0); storeSet('played', 0); }
+  reset(); state = 'play';
+}
+
 addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
-  if (state === 'menu' && (e.code === 'Space' || e.code === 'ArrowUp')) { reset(); state = 'play'; }
-  else if (state === 'over' && e.code === 'Space') { reset(); state = 'play'; }
+  if (state === 'menu' && (e.code === 'Space' || e.code === 'ArrowUp')) tryStart();
+  else if ((state === 'over' || state === 'break') && e.code === 'Space') tryStart();
   else if (state === 'play') {
     if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') jump();
     if (e.code === 'KeyF' || e.code === 'Enter') fly();
@@ -987,7 +1012,7 @@ addEventListener('keyup', e => keys[e.code] = false);
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect();
   const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
-  if (state === 'menu' || state === 'over') { reset(); state = 'play'; return; }
+  if (state === 'menu' || state === 'over' || state === 'break') { tryStart(); return; }
   if (y > H - 64 && x < 420) fly();
   else jump();
 });
