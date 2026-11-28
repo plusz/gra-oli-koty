@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Kociorozec v1.1 -->
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
@@ -38,6 +39,7 @@ const RAIN = ['#ff5d6c', '#ffb14d', '#ffe74d', '#6fdc73', '#5db9ff', '#b78cff'];
 const GRAV = 1900, JUMPV = -740, MOVE = 280, FEET = 20, MAXSTARS = 10;
 const LANES = [210, 290, 370];
 const FOODS = ['fish', 'milk', 'leg', 'bowl'];
+const VERSION = '1.1';
 const REALMS = [
   { name: 'Chmurkowa Łąka', icon: '☁️', sky: ['#7ec8ff', '#b8e6ff', '#ffe4f1'], trap: .16, speed: 0, deco: [] },
   { name: 'Dżungla Detektywów', icon: '🌴', sky: ['#3fae7f', '#9fe0ac', '#fff3b0'], trap: .17, speed: 15, moving: .4, steak: true, deco: ['palm', 'giraffe', 'lion'] },
@@ -947,7 +949,7 @@ function draw() {
     ['   Ale gwiazdka może Cię uratować! ⭐', 19, '#e8a12c', 50],
     ['🗺️ Punkty odblokowują nowe krainy!', 20, '#4fb98a', 84],
     ['Naciśnij SPACJĘ, żeby zacząć', 25, '#8a4fff', 124],
-    ['(c) 2026 - Ola - lat 8 3/4 - wykorzystałam AI', 14, '#9a8ab5', 152],
+    ['(c) 2026 - Ola - lat 8 3/4 - wykorzystałam AI  •  v' + VERSION, 14, '#9a8ab5', 152],
   ]);
   else if (state === 'over') overlay([
     ['Ojej! Kociorożec zjechał w dół 😿', 33, '#e05d5d', -115],
