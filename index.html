@@ -44,7 +44,7 @@ const REALMS = [
   { name: 'Lodowy Klif', icon: '❄️', sky: ['#2c3a7c', '#5a7fc0', '#a8c8ef'], trap: .21, speed: 45, moving: .4, icy: .55, snow: true, deco: ['pine', 'iceberg'] },
   { name: 'Nocna Kraina', icon: '🌙', sky: ['#160f3d', '#33245f', '#5a3f8f'], trap: .23, speed: 60, moving: .5, pumps: true, deco: ['tree', 'tree'] },
 ];
-const realmOf = s => s >= 150 ? 4 : s >= 90 ? 3 : s >= 50 ? 2 : s >= 20 ? 1 : 0;
+const realmOf = s => s >= 50 ? 4 : s >= 35 ? 3 : s >= 20 ? 2 : s >= 7 ? 1 : 0;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 let AC = null;
@@ -112,7 +112,7 @@ function spawnNext() {
   nextGap = rnd(30, 70) + (Math.random() < .14 ? rnd(70, 110) : 0);
   if (!trap) {
     const pool = R.steak ? FOODS.concat(['steak', 'steak']) : FOODS;
-    if (Math.random() < .6) {
+    if (Math.random() < .66) {
       const kind = pool[(Math.random() * pool.length) | 0];
       items.push({ kind, x: x + w * .5, y: c.y - rnd(45, 60), ph: rnd(0, 6), val: kind === 'steak' ? 3 : 1 });
     }
@@ -948,7 +948,7 @@ function draw() {
     ['Ojej! Kociorożec zjechał w dół 😿', 33, '#e05d5d', -115],
     ['🐟 Punkty: ' + score, 30, '#5a3d7a', -62],
     [REALMS[realm].icon + ' Kraina: ' + REALMS[realm].name, 22, '#8a4fff', -20],
-    [score >= 150 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
+    [score >= 50 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
     ['Naciśnij SPACJĘ, żeby zagrać znowu', 24, '#8a4fff', 90],
   ]);
 }
