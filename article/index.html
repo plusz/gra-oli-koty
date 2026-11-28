@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Can an 8-year-old make a video game?</title>
+<meta name="description" content="A cat-unicorn game designed by my 8¾-year-old daughter and built in one evening with an AI coding assistant.">
+<meta property="og:title" content="Can an 8-year-old make a video game?">
+<meta property="og:description" content="A cat-unicorn game designed by my 8¾-year-old daughter and built in one evening with an AI coding assistant.">
+<meta property="og:image" content="gameplay.png">
+<meta property="og:type" content="article">
+<style>
+  :root { --ink: #26233a; --dim: #6b6580; --accent: #8a4fff; --line: #e8e4f2; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 48px 20px 80px;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink); background: #faf9fc; line-height: 1.7;
+  }
+  article { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 2.1rem; line-height: 1.25; margin: 0 0 .6em; letter-spacing: -.02em; }
+  h2 { font-size: 1.4rem; margin: 2.2em 0 .7em; letter-spacing: -.01em; }
+  p { margin: 0 0 1.2em; font-size: 1.06rem; }
+  ul { margin: 0 0 1.2em; padding-left: 1.4em; font-size: 1.06rem; }
+  li { margin-bottom: .5em; }
+  li li { margin-bottom: .2em; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid #d9ccff; }
+  a:hover { border-bottom-color: var(--accent); }
+  figure { margin: 2em 0; }
+  img { display: block; width: 100%; border-radius: 12px; box-shadow: 0 4px 24px rgba(60,40,100,.12); }
+  figcaption { margin-top: .6em; font-size: .9rem; color: var(--dim); font-style: italic; text-align: center; }
+  .kicker { font-size: .85rem; text-transform: uppercase; letter-spacing: .14em; color: var(--accent); font-weight: 600; margin-bottom: 1em; }
+  .lede { font-size: 1.15rem; color: #454060; }
+  .cta {
+    margin: 2.5em 0; padding: 1.4em 1.6em; background: #fff;
+    border: 1px solid var(--line); border-radius: 14px; text-align: center;
+    font-size: 1.15rem;
+  }
+  .cta a { font-weight: 700; border-bottom: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .two { grid-template-columns: 1fr; } h1 { font-size: 1.7rem; } }
+  .roles li { margin-bottom: .7em; }
+  footer { margin-top: 3em; padding-top: 1.5em; border-top: 1px solid var(--line); font-size: .88rem; color: var(--dim); }
+</style>
+</head>
+<body>
+<article>
+  <div class="kicker">AI · parenting · game dev</div>
+  <h1>Can an 8-year-old make a video game?</h1>
+
+  <p class="lede">Spoiler: yes. Today the only real limit is imagination — plus a small amount of adult scaffolding to show <em>where</em> to dictate ideas to an AI and <em>what</em> questions to ask.</p>
+
+  <p>This is the story of <strong>Kociorożec</strong> (roughly <em>Caticorn</em> — a cat with a unicorn horn), a browser game designed by my 8¾-year-old daughter Ola and built in a single evening with an AI coding assistant.</p>
+
+  <div class="cta">🐱 Play it right now: <a href="https://www.olaitata.pl/gra/">olaitata.pl/gra</a></div>
+
+  <h2>It started with a pencil sketch</h2>
+
+  <p>Ola drew a page full of ideas: a caticorn lounging on a striped pillar, clouds, balloons, a big rainbow with a star on top, a row of little stars underneath (a power bar, obviously), and an entire food menu — donut-cat, pizza-cat, burger-cat.</p>
+
+  <figure>
+    <img src="sketch.jpg" alt="Ola's original pencil sketch of the game">
+    <figcaption>The original sketch — the striped pillar, the rainbow, and the star bar made it into the game almost verbatim.</figcaption>
+  </figure>
+
+  <p>She also dictated the rules:</p>
+  <ul>
+    <li>the caticorn jumps on clouds and collects cat food (points) and stars,</li>
+    <li>stars charge up a bar — click a star and the cat can <em>fly</em>,</li>
+    <li>the board scrolls left-to-right — <em>"the opposite of normal"</em>, please,</li>
+    <li>if the cat touches a rainbow, it slides down and loses.</li>
+  </ul>
+
+  <h2>How we built it</h2>
+
+  <p><strong>Prototype first.</strong> I described the sketch and the rules to an AI coding agent, and within minutes we had a playable single-file game: HTML5 canvas, vanilla JavaScript, no frameworks, no build step. Keyboard controls only — it's a kids' game.</p>
+
+  <p><strong>Then the real game design began — the iteration loop.</strong> Every version went straight to the customer (Ola) for acceptance testing, and the feedback came back fast and brutally honest:</p>
+
+  <ul>
+    <li><em>"The clouds aren't arranged so you can jump between them."</em> → we replaced random cloud placement with a generator that always produces a jumpable chain — max one level up or down per hop.</li>
+    <li><em>"The rainbow should only appear sometimes — as a wrong cloud."</em> → the permanent rainbow floor became occasional rainbow-striped <strong>trap clouds</strong>. Land on one and the cat slides down — but a collected star can rescue it mid-slide. That single change turned the star bar into an insurance mechanic, which is genuinely clever game design for an 8-year-old.</li>
+    <li><em>"Cats don't eat hamburgers."</em> → the menu was corrected to what cats actually eat in cartoons and pet-food ads: a fish, a bowl of milk, a drumstick, and a bowl of kibble.</li>
+    <li><em>"Too hard."</em> → more treats, gentler thresholds. <em>"Too easy now."</em> → thresholds back up. Playtest, feedback, repeat — the classic loop, just compressed into one evening.</li>
+  </ul>
+
+  <p><strong>New levels.</strong> Points unlock new realms (at 12, 25, 35, 50, 75 and 100 points). Since our family makes the <a href="https://zwierzetadetektywi.pl"><em>Zwierzęta Detektywi</em> (Animal Detectives)</a> audiobooks, the realms borrowed from that world: the Detectives' Jungle (with a giraffe peeking over the grass and a lion hiding in the bushes, plus his beloved +3-point steak), a Lake realm where fish leap out of the water, an Icy Cliff with slippery frozen clouds, a Night realm with fireflies and flying pumpkins — and two bonus realms for high scorers.</p>
+
+  <p><strong>Publishing.</strong> GitHub for the code, DreamHost for hosting, a favicon, Open Graph tags so Facebook shows a screenshot when sharing the link, plus a version number in the footer and cache-control headers so nobody is stuck on an old build.</p>
+
+  <div class="two">
+    <figure>
+      <img src="gameplay.png" alt="Kociorożec gameplay - the caticorn jumping on clouds">
+      <figcaption>Cloudy Meadow — cat snacks, stars, and a rainbow trap cloud on the left.</figcaption>
+    </figure>
+    <figure>
+      <img src="gameover.png" alt="Game over screen in Kociorożec">
+      <figcaption>The game-over card, in Ola's native Polish.</figcaption>
+    </figure>
+  </div>
+
+  <h2>Who did what, honestly</h2>
+
+  <ul class="roles">
+    <li><strong>Ola</strong> — creative director: the concept, the art direction, the mechanics, the difficulty verdicts, and every veto. She even insisted on the footer credit, which now reads <em>(c) 2026 — Ola, age 8¾ — I used AI</em>. Honest authorship.</li>
+    <li><strong>Me</strong> — facilitator: typed her ideas into prompts, asked follow-up questions, handled the hosting plumbing.</li>
+    <li><strong>AI</strong> — implementation: drawing the cat, the physics, the realms, the sounds. Ola never wrote a line of code and never needed to.</li>
+  </ul>
+
+  <h2>And one detail I'm proud of</h2>
+
+  <p>Everything runs <strong>offline in the browser</strong>. No accounts, no tracking, no analytics, no data collected anywhere. The only thing the game stores locally is a small timer: after 10 minutes of playing it gently reminds the player that sitting too long at a computer isn't healthy, and enforces a 30-minute break before the next round. The game takes care of its player.</p>
+
+  <p>So — can an 8-year-old make a game? She just did. Try it and tell us: <strong>how many points did you get?</strong></p>
+
+  <div class="cta">🐱 <a href="https://www.olaitata.pl/gra/">olaitata.pl/gra</a> — English version: <a href="https://www.olaitata.pl/gra/?lang=en">?lang=en</a></div>
+
+  <footer>
+    Written by Ola's dad · Code on <a href="https://github.com/plusz/gra-oli-koty">GitHub</a> · Built with an AI coding assistant
+  </footer>
+</article>
+</body>
+</html>
