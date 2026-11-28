@@ -37,6 +37,14 @@ const RAIN = ['#ff5d6c', '#ffb14d', '#ffe74d', '#6fdc73', '#5db9ff', '#b78cff'];
 const GRAV = 1900, JUMPV = -740, MOVE = 280, FEET = 20, MAXSTARS = 10;
 const LANES = [210, 290, 370];
 const FOODS = ['fish', 'milk', 'leg', 'bowl'];
+const REALMS = [
+  { name: 'Chmurkowa Łąka', icon: '☁️', sky: ['#7ec8ff', '#b8e6ff', '#ffe4f1'], trap: .16, speed: 0, deco: [] },
+  { name: 'Dżungla Detektywów', icon: '🌴', sky: ['#3fae7f', '#9fe0ac', '#fff3b0'], trap: .17, speed: 15, moving: .4, steak: true, deco: ['palm', 'giraffe', 'lion'] },
+  { name: 'Nad Jeziorem', icon: '🐟', sky: ['#5aa8f0', '#a8d4ff', '#e0f4ff'], trap: .19, speed: 30, moving: .5, cloudW: .82, jfish: true, deco: ['reeds'] },
+  { name: 'Lodowy Klif', icon: '❄️', sky: ['#2c3a7c', '#5a7fc0', '#a8c8ef'], trap: .21, speed: 45, moving: .4, icy: .55, snow: true, deco: ['pine', 'iceberg'] },
+  { name: 'Nocna Kraina', icon: '🌙', sky: ['#160f3d', '#33245f', '#5a3f8f'], trap: .23, speed: 60, moving: .5, pumps: true, deco: ['tree', 'tree'] },
+];
+const realmOf = s => s >= 150 ? 4 : s >= 90 ? 3 : s >= 50 ? 2 : s >= 20 ? 1 : 0;
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 let AC = null;
@@ -53,9 +61,15 @@ function sfx(f0, f1, dur, type = 'sine', vol = .12) {
     o.start(t0); o.stop(t0 + dur);
   } catch (e) {}
 }
+function fanfare() {
+  sfx(520, 660, .15, 'triangle', .12);
+  setTimeout(() => sfx(660, 780, .15, 'triangle', .12), 110);
+  setTimeout(() => sfx(780, 1050, .3, 'triangle', .13), 220);
+}
 
-let state = 'menu', t = 0, world = 130, score = 0, stars = 0, flyT = 0, coyote = 0;
-let cat, clouds, items, parts, pops, balloons, balT, dieT = 0;
+let state = 'menu', t = 0, world = 130, score = 0, stars = 0, flyT = 0, coyote = 0, realm = 0;
+let cat, clouds, items, parts, pops, balloons, fishies, pumps, deco, banner;
+let balT, fishT, pumpT, decoT, dieT = 0;
 let lastC = null, lastLane = 1, sinceTrap = 0, nextGap = 50;
 const keys = {};
 
@@ -72,31 +86,38 @@ function reset() {
     const w = rnd(130, 185);
     edge -= w;
     lane = newLane(lane);
-    const c = { x: edge, y: LANES[lane], w };
+    const c = { x: edge, y: LANES[lane], yBase: LANES[lane], w };
     clouds.push(c);
     edge -= rnd(30, 70);
     lastC = c; lastLane = lane;
   }
   sinceTrap = 0; nextGap = rnd(30, 70);
-  items = []; parts = []; pops = []; balloons = [];
-  balT = 1.5; score = 0; stars = 0; flyT = 0; t = 0; coyote = 0;
+  items = []; parts = []; pops = []; balloons = []; fishies = []; pumps = []; deco = [];
+  balT = 1.5; fishT = 2; pumpT = 3; decoT = 1.5; banner = null;
+  realm = 0; score = 0; stars = 0; flyT = 0; t = 0; coyote = 0;
 }
 reset();
 
 function spawnNext() {
-  const w = rnd(130, 185);
+  const R = REALMS[realm];
+  const w = rnd(130, 185) * (R.cloudW || 1);
   const lane = newLane(lastLane);
   const x = lastC.x - nextGap - w;
-  const trap = sinceTrap >= 4 && Math.random() < .17;
-  const c = { x, y: LANES[lane], w, trap };
+  const trap = sinceTrap >= 4 && Math.random() < R.trap;
+  const c = { x, y: LANES[lane], yBase: LANES[lane], w, trap };
+  if (!trap && R.moving && Math.random() < R.moving) { c.amp = rnd(12, 28); c.bobPh = rnd(0, 6); }
+  if (!trap && R.icy && Math.random() < R.icy) c.icy = true;
   clouds.push(c); lastC = c; lastLane = lane;
   sinceTrap = trap ? 0 : sinceTrap + 1;
   nextGap = rnd(30, 70) + (Math.random() < .14 ? rnd(70, 110) : 0);
   if (!trap) {
-    if (Math.random() < .6)
-      items.push({ kind: FOODS[(Math.random() * FOODS.length) | 0], x: x + w * .5, y: c.y - rnd(45, 60), ph: rnd(0, 6) });
+    const pool = R.steak ? FOODS.concat(['steak', 'steak']) : FOODS;
+    if (Math.random() < .6) {
+      const kind = pool[(Math.random() * pool.length) | 0];
+      items.push({ kind, x: x + w * .5, y: c.y - rnd(45, 60), ph: rnd(0, 6), val: kind === 'steak' ? 3 : 1 });
+    }
     if (Math.random() < .28)
-      items.push({ kind: 'star', x: x + rnd(25, w - 25), y: c.y - rnd(85, 115), ph: rnd(0, 6) });
+      items.push({ kind: 'star', x: x + rnd(25, w - 25), y: c.y - rnd(85, 115), ph: rnd(0, 6), val: 0 });
   }
 }
 
@@ -149,20 +170,57 @@ function starPath(x, y, r) {
 
 function update(dt) {
   t += dt;
-  world = Math.min(200, 130 + t * 2.2);
+  const r = realmOf(score);
+  if (r !== realm) {
+    realm = r; banner = { t: 3 };
+    fanfare(); burst(cat.x, cat.y - 40, '#ffd54d', 18);
+  }
+  if (banner) banner.t -= dt;
+  const R = REALMS[realm];
+  world = Math.min(240, 130 + t * 2.2 + R.speed);
 
   if (lastC.x >= nextGap - 10) spawnNext();
   balT -= dt;
   if (balT <= 0) { spawnBalloon(); balT = rnd(3.5, 6); }
+  if (R.deco.length) {
+    decoT -= dt;
+    if (decoT <= 0) {
+      deco.push({ x: -180, kind: R.deco[(Math.random() * R.deco.length) | 0], ph: rnd(0, 6) });
+      decoT = rnd(4, 8);
+    }
+  }
+  if (R.jfish) {
+    fishT -= dt;
+    if (fishT <= 0) {
+      fishies.push({ x: -30, y: FLOOR + 10, vy: -rnd(320, 470), ph: rnd(0, 6) });
+      fishT = rnd(1.8, 3.2);
+    }
+  }
+  if (R.pumps) {
+    pumpT -= dt;
+    if (pumpT <= 0) {
+      pumps.push({ x: -60, y: rnd(100, 330), ph: rnd(0, 6) });
+      pumpT = rnd(2.6, 4.2);
+    }
+  }
 
   const mv = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0);
   cat.x += mv * MOVE * dt;
-  for (const c of clouds) c.x += world * dt;
+  for (const c of clouds) {
+    c.x += world * dt;
+    if (c.amp) c.y = c.yBase + Math.sin(t * 1.6 + c.bobPh) * c.amp;
+  }
   for (const it of items) it.x += world * dt;
   for (const b of balloons) { b.x += world * .45 * dt; b.y += Math.sin(t * 2 + b.ph) * .3; }
+  for (const d of deco) d.x += world * .5 * dt;
+  for (const f of fishies) { f.x += world * dt; f.vy += GRAV * .55 * dt; f.y += f.vy * dt; }
+  for (const p of pumps) { p.x += world * 1.15 * dt; p.y += Math.sin(t * 2.2 + p.ph) * 1.1; }
   clouds = clouds.filter(c => c.x < W + 250);
   items = items.filter(it => it.x < W + 80 && !it.got);
   balloons = balloons.filter(b => b.x < W + 80);
+  deco = deco.filter(d => d.x < W + 220);
+  fishies = fishies.filter(f => f.y < FLOOR + 40 && !f.got && f.x < W + 60);
+  pumps = pumps.filter(p => p.x < W + 80);
 
   if (state === 'dying') {
     dieT += dt;
@@ -197,7 +255,7 @@ function update(dt) {
 
     if (cat.ground) {
       const g = cat.ground;
-      cat.x += world * dt;
+      cat.x += world * dt * (g.icy ? 1.55 : 1);
       if (cat.x < g.x - 8 || cat.x > g.x + g.w + 8) cat.ground = null;
       else cat.y = g.y - FEET, cat.vy = 0;
     }
@@ -227,13 +285,30 @@ function update(dt) {
         sfx(700, 1400, .3, 'triangle', .13);
         burst(it.x, it.y, '#ffd54d', 10);
       } else {
-        score++;
+        score += it.val || 1;
         sfx(500, 900, .15, 'sine', .12);
-        pops.push({ x: it.x, y: it.y - 20, txt: '+1', t: 1 });
+        pops.push({ x: it.x, y: it.y - 20, txt: '+' + (it.val || 1), t: 1 });
         burst(it.x, it.y, '#ff9ecb', 6);
       }
     }
   }
+
+  for (const f of fishies) {
+    if (f.got) continue;
+    if (Math.hypot(cat.x - f.x, cat.y - f.y) < 36) {
+      f.got = true; score += 2;
+      sfx(500, 950, .18, 'sine', .12);
+      pops.push({ x: f.x, y: f.y - 20, txt: '+2', t: 1 });
+      burst(f.x, f.y, '#7ec8ff', 8);
+    }
+  }
+
+  if (flyT <= 0)
+    for (const p of pumps) {
+      if (!p.hit && Math.hypot(cat.x - p.x, cat.y - p.y) < 34) {
+        p.hit = true; startSlip();
+      }
+    }
 
   if (cat.y + FEET >= FLOOR - 1) die();
 
@@ -245,10 +320,7 @@ function update(dt) {
 
 // ---------- rysowanie ----------
 
-function drawSky() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#7ec8ff'); g.addColorStop(.6, '#b8e6ff'); g.addColorStop(1, '#ffe4f1');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+function drawSun() {
   ctx.fillStyle = '#fff3b0';
   ctx.beginPath(); ctx.arc(90, 80, 42, 0, 7); ctx.fill();
   ctx.fillStyle = '#ffd54d';
@@ -263,12 +335,88 @@ function drawSky() {
   }
 }
 
+function drawAurora() {
+  ctx.fillStyle = '#dfeaff';
+  ctx.beginPath(); ctx.arc(120, 90, 30, 0, 7); ctx.fill();
+  ctx.fillStyle = '#b9ccf0';
+  ctx.beginPath(); ctx.arc(110, 84, 6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(130, 98, 4, 0, 7); ctx.fill();
+  const cols = ['110,220,130', '90,185,255', '190,140,255'];
+  for (let i = 0; i < 3; i++) {
+    ctx.fillStyle = `rgba(${cols[i]},.16)`;
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 24)
+      ctx.lineTo(x, 70 + i * 42 + Math.sin(x * .008 + t * .8 + i * 2) * 26);
+    for (let x = W; x >= 0; x -= 24)
+      ctx.lineTo(x, 110 + i * 42 + Math.sin(x * .008 + t * .8 + i * 2 + .8) * 26);
+    ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawNightSky() {
+  for (let i = 0; i < 70; i++) {
+    const x = (i * 131) % W, y = (i * 89) % 300;
+    const a = .3 + .7 * Math.abs(Math.sin(t * 2 + i * 1.7));
+    ctx.fillStyle = `rgba(255,255,220,${a})`;
+    ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#f4ecc9';
+  ctx.beginPath(); ctx.arc(120, 90, 36, 0, 7); ctx.fill();
+  ctx.fillStyle = '#d9cba0';
+  ctx.beginPath(); ctx.arc(108, 82, 7, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(132, 100, 5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(120, 106, 3.5, 0, 7); ctx.fill();
+}
+
+function drawSky() {
+  const R = REALMS[realm];
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, R.sky[0]); g.addColorStop(.6, R.sky[1]); g.addColorStop(1, R.sky[2]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (realm === 3) drawAurora();
+  else if (realm === 4) drawNightSky();
+  else drawSun();
+}
+
 function drawGround() {
+  if (realm === 2) {
+    const g = ctx.createLinearGradient(0, FLOOR, 0, H);
+    g.addColorStop(0, '#4fa8e8'); g.addColorStop(1, '#1a5fae');
+    ctx.fillStyle = g; ctx.fillRect(0, FLOOR, W, H - FLOOR);
+    ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    for (let row = 0; row < 3; row++) {
+      ctx.beginPath();
+      for (let x = 0; x <= W; x += 16)
+        ctx.lineTo(x, FLOOR + 8 + row * 22 + Math.sin(x * .04 + t * (2 + row)) * 4);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 14; i++) {
+      const x = (i * 179 + t * 80) % W, y = FLOOR + 14 + (i * 29) % (H - FLOOR - 16);
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
+    }
+    return;
+  }
+  if (realm === 3) {
+    const g = ctx.createLinearGradient(0, FLOOR, 0, H);
+    g.addColorStop(0, '#f4faff'); g.addColorStop(1, '#bcd4ee');
+    ctx.fillStyle = g; ctx.fillRect(0, FLOOR, W, H - FLOOR);
+    ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (let x = 0; x < W; x += 90)
+      { ctx.beginPath(); ctx.ellipse(x + (x * 7) % 40, FLOOR + 16, 46, 12, 0, 0, 7); ctx.fill(); }
+    ctx.fillStyle = 'rgba(120,160,220,.5)';
+    for (let i = 0; i < 20; i++)
+      { ctx.beginPath(); ctx.arc((i * 211) % W, FLOOR + 10 + (i * 31) % (H - FLOOR - 12), 1.8, 0, 7); ctx.fill(); }
+    return;
+  }
+  const dark = realm === 4, jungle = realm === 1;
   const g = ctx.createLinearGradient(0, FLOOR, 0, H);
-  g.addColorStop(0, '#9fe89a'); g.addColorStop(1, '#43a24e');
+  g.addColorStop(0, dark ? '#1d3a2a' : jungle ? '#3f9e56' : '#9fe89a');
+  g.addColorStop(1, dark ? '#0d2018' : jungle ? '#1e6b34' : '#43a24e');
   ctx.fillStyle = g; ctx.fillRect(0, FLOOR, W, H - FLOOR);
-  ctx.strokeStyle = '#3d8f47'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-  for (let x = 6; x < W; x += 24) {
+  ctx.strokeStyle = dark ? '#2a5540' : jungle ? '#1e6b34' : '#3d8f47';
+  ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let x = 6; x < W; x += jungle ? 40 : 24) {
     const h = 6 + Math.sin(x * .7 + t) * 3;
     ctx.beginPath();
     ctx.moveTo(x, FLOOR + 4); ctx.lineTo(x - 3, FLOOR + 4 - h);
@@ -276,17 +424,131 @@ function drawGround() {
     ctx.moveTo(x + 6, FLOOR + 4); ctx.lineTo(x + 9, FLOOR + 4 - h);
     ctx.stroke();
   }
-  const fc = ['#ff8fb1', '#ffd54d', '#ff6b6b', '#c9a6ff', '#fff'];
-  for (let i = 0; i < 26; i++) {
-    const x = (i * 137) % W, y = FLOOR + 14 + (i * 41) % (H - FLOOR - 18);
-    ctx.fillStyle = fc[i % 5];
-    for (let p = 0; p < 5; p++) {
-      const a = p * Math.PI * 2 / 5;
-      ctx.beginPath(); ctx.arc(x + Math.cos(a) * 4, y + Math.sin(a) * 4, 3, 0, 7); ctx.fill();
+  if (jungle) {
+    ctx.fillStyle = '#2c7a40';
+    for (let x = 30; x < W; x += 150) {
+      ctx.beginPath();
+      ctx.ellipse(x, FLOOR + 26, 26, 9, -.5, 0, 7);
+      ctx.ellipse(x + 30, FLOOR + 30, 22, 8, .5, 0, 7);
+      ctx.fill();
     }
-    ctx.fillStyle = '#fff3b0';
-    ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
   }
+  if (!dark) {
+    const fc = jungle ? ['#ff6b6b', '#ffd54d', '#ff8fb1', '#fff'] : ['#ff8fb1', '#ffd54d', '#ff6b6b', '#c9a6ff', '#fff'];
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 137) % W, y = FLOOR + 14 + (i * 41) % (H - FLOOR - 18);
+      ctx.fillStyle = fc[i % fc.length];
+      for (let p = 0; p < 5; p++) {
+        const a = p * Math.PI * 2 / 5;
+        ctx.beginPath(); ctx.arc(x + Math.cos(a) * 4, y + Math.sin(a) * 4, 3, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill();
+    }
+  } else {
+    for (let i = 0; i < 16; i++) {
+      const x = (i * 197) % W, y = FLOOR + 12 + (i * 23) % (H - FLOOR - 16);
+      const a = .3 + .7 * Math.abs(Math.sin(t * 3 + i * 2.1));
+      ctx.fillStyle = `rgba(255,230,120,${a})`;
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 7); ctx.fill();
+    }
+  }
+}
+
+function drawDeco(d) {
+  ctx.save(); ctx.translate(d.x, 0);
+  switch (d.kind) {
+    case 'palm': {
+      ctx.strokeStyle = '#8d5a2b'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, FLOOR + 30); ctx.quadraticCurveTo(-8, FLOOR - 40, 6, FLOOR - 70); ctx.stroke();
+      ctx.strokeStyle = '#2c8a46'; ctx.lineWidth = 7;
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI * .15 - i * .32;
+        ctx.beginPath(); ctx.moveTo(6, FLOOR - 70);
+        ctx.quadraticCurveTo(6 + Math.cos(a) * 30, FLOOR - 70 + Math.sin(a) * 22 - 8,
+          6 + Math.cos(a) * 52, FLOOR - 70 + Math.sin(a) * 38 + 6);
+        ctx.stroke();
+      }
+      break;
+    }
+    case 'giraffe': {
+      ctx.strokeStyle = '#e8b84d'; ctx.lineWidth = 16; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, FLOOR + 40); ctx.lineTo(8, FLOOR - 55); ctx.stroke();
+      ctx.fillStyle = '#e8b84d';
+      ctx.beginPath(); ctx.ellipse(10, FLOOR - 62, 16, 10, -.3, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8d5a2b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(4, FLOOR - 72); ctx.lineTo(2, FLOOR - 82); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(12, FLOOR - 72); ctx.lineTo(13, FLOOR - 82); ctx.stroke();
+      ctx.fillStyle = '#8d5a2b';
+      ctx.beginPath(); ctx.arc(2, FLOOR - 83, 3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(13, FLOOR - 83, 3, 0, 7); ctx.fill();
+      for (const [sx, sy] of [[-2, FLOOR - 20], [4, FLOOR - 40], [-4, FLOOR + 5]]) {
+        ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = '#333';
+      ctx.beginPath(); ctx.arc(16, FLOOR - 65, 2.4, 0, 7); ctx.fill();
+      break;
+    }
+    case 'lion': {
+      ctx.fillStyle = '#c97b2e';
+      ctx.beginPath(); ctx.arc(0, FLOOR + 5, 26, 0, 7); ctx.fill();
+      ctx.fillStyle = '#f0a840';
+      ctx.beginPath(); ctx.arc(0, FLOOR + 5, 17, 0, 7); ctx.fill();
+      ctx.fillStyle = '#c97b2e';
+      ctx.beginPath(); ctx.arc(-12, FLOOR - 8, 6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(12, FLOOR - 8, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = '#333';
+      ctx.beginPath(); ctx.arc(-6, FLOOR + 1, 2.4, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(6, FLOOR + 1, 2.4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#8d5a2b';
+      ctx.beginPath(); ctx.moveTo(-3, FLOOR + 8); ctx.lineTo(3, FLOOR + 8); ctx.lineTo(0, FLOOR + 11); ctx.closePath(); ctx.fill();
+      break;
+    }
+    case 'reeds': {
+      ctx.strokeStyle = '#2e7a4a'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      for (let i = 0; i < 4; i++) {
+        const x = i * 12 - 18, h = 40 + (i * 17) % 25;
+        ctx.beginPath(); ctx.moveTo(x, FLOOR + 20);
+        ctx.quadraticCurveTo(x + Math.sin(t + i) * 4, FLOOR + 20 - h / 2, x, FLOOR + 20 - h);
+        ctx.stroke();
+        if (i % 2) {
+          ctx.fillStyle = '#8d5a2b';
+          ctx.beginPath(); ctx.ellipse(x, FLOOR + 14 - h, 3.5, 8, 0, 0, 7); ctx.fill();
+        }
+      }
+      break;
+    }
+    case 'pine': {
+      ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-4, FLOOR - 8, 8, 20);
+      for (let i = 0; i < 3; i++) {
+        const w = 34 - i * 8, y = FLOOR - 8 - i * 18;
+        ctx.fillStyle = '#2e6b46';
+        ctx.beginPath(); ctx.moveTo(-w / 2, y); ctx.lineTo(w / 2, y); ctx.lineTo(0, y - 24); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.beginPath(); ctx.moveTo(-w / 4, y - 10); ctx.lineTo(w / 4, y - 10); ctx.lineTo(0, y - 24); ctx.closePath(); ctx.fill();
+      }
+      break;
+    }
+    case 'iceberg': {
+      ctx.fillStyle = '#eaf6ff';
+      ctx.beginPath();
+      ctx.moveTo(-40, FLOOR + 30); ctx.lineTo(-25, FLOOR - 20); ctx.lineTo(-5, FLOOR - 34);
+      ctx.lineTo(15, FLOOR - 15); ctx.lineTo(35, FLOOR - 24); ctx.lineTo(45, FLOOR + 30);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = 'rgba(140,180,220,.6)'; ctx.lineWidth = 2; ctx.stroke();
+      break;
+    }
+    case 'tree': {
+      ctx.strokeStyle = '#241a30'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, FLOOR + 25); ctx.lineTo(0, FLOOR - 45); ctx.stroke();
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(0, FLOOR - 20); ctx.lineTo(-22, FLOOR - 45); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, FLOOR - 32); ctx.lineTo(20, FLOOR - 60); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, FLOOR - 45); ctx.lineTo(-8, FLOOR - 70); ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
 }
 
 function cloudPath(c) {
@@ -330,8 +592,18 @@ function drawCloud(c) {
     cloudPath(c); ctx.stroke();
     starPath(c.x + c.w / 2 + Math.sin(t * 4) * 8, c.y - 14, 7 + Math.sin(t * 6) * 2);
     ctx.fillStyle = '#fff'; ctx.fill();
+  } else if (c.icy) {
+    ctx.fillStyle = '#d8ecff';
+    cloudPath(c); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    ctx.beginPath(); ctx.ellipse(c.x + c.w * .5, c.y + 14, c.w * .3, 9, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#9fc8ee';
+    for (let i = 0; i < 4; i++) {
+      const ix = c.x + c.w * .15 + i * c.w * .22;
+      ctx.beginPath(); ctx.moveTo(ix - 3, c.y + 38); ctx.lineTo(ix + 3, c.y + 38); ctx.lineTo(ix, c.y + 38 + 10 + (i * 7) % 8); ctx.closePath(); ctx.fill();
+    }
   } else {
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = realm === 4 ? '#e8e0f5' : '#ffffff';
     cloudPath(c); ctx.fill();
     ctx.fillStyle = 'rgba(255,180,215,.35)';
     ctx.beginPath(); ctx.ellipse(c.x + c.w * .52, c.y + 34, c.w * .34, 8, 0, 0, 7); ctx.fill();
@@ -399,6 +671,40 @@ function drawBowl(x, y) {
   ctx.restore();
 }
 
+function drawSteak(x, y) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#b0522e';
+  ctx.beginPath(); ctx.ellipse(0, 0, 18, 12, -.15, 0, 7); ctx.fill();
+  ctx.fillStyle = '#e8a87e';
+  ctx.beginPath(); ctx.ellipse(-2, 0, 12, 8, -.15, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#8d3d1e'; ctx.lineWidth = 2;
+  for (const dx of [-7, 0, 7]) {
+    ctx.beginPath(); ctx.moveTo(dx - 3, -4); ctx.lineTo(dx + 3, 4); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(14, -3, 10, 5);
+  ctx.beginPath(); ctx.arc(24, -4, 4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(24, 3, 4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+
+function drawPumpkin(p) {
+  ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.sin(t * 3 + p.ph) * .15);
+  ctx.fillStyle = '#f07818';
+  for (const dx of [-10, -5, 0, 5, 10]) {
+    ctx.beginPath(); ctx.ellipse(dx * .6, 0, 11, 14, 0, 0, 7); ctx.fill();
+  }
+  ctx.fillStyle = '#3e8a3a';
+  ctx.fillRect(-2, -19, 5, 7);
+  const glow = `rgba(255,220,80,${.6 + Math.sin(t * 6) * .3})`;
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.moveTo(-8, -5); ctx.lineTo(-3, -5); ctx.lineTo(-5.5, 0); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(3, -5); ctx.lineTo(8, -5); ctx.lineTo(5.5, 0); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-7, 5); ctx.quadraticCurveTo(0, 10, 7, 5);
+  ctx.lineTo(5, 8); ctx.lineTo(0, 5.5); ctx.lineTo(-5, 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
 function drawStarItem(it) {
   const y = it.y + Math.sin(t * 3 + it.ph) * 6;
   ctx.save(); ctx.translate(it.x, y); ctx.rotate(Math.sin(t * 2 + it.ph) * .2);
@@ -414,6 +720,7 @@ function drawItem(it) {
   else if (it.kind === 'fish') drawFish(it.x, y);
   else if (it.kind === 'milk') drawMilk(it.x, y);
   else if (it.kind === 'leg') drawLeg(it.x, y);
+  else if (it.kind === 'steak') drawSteak(it.x, y);
   else drawBowl(it.x, y);
 }
 
@@ -506,12 +813,19 @@ function drawCat() {
 }
 
 function drawHUD() {
+  const R = REALMS[realm];
   ctx.fillStyle = 'rgba(255,255,255,.75)';
   ctx.beginPath(); ctx.roundRect(14, 12, 210, 46, 14); ctx.fill();
   ctx.font = '24px "Chalkboard SE","Comic Sans MS",cursive';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#5a3d7a';
   ctx.fillText('🐟 Punkty: ' + score, 30, 36);
+
+  ctx.fillStyle = 'rgba(255,255,255,.65)';
+  ctx.beginPath(); ctx.roundRect(14, 64, 240, 30, 10); ctx.fill();
+  ctx.font = '16px "Chalkboard SE","Comic Sans MS",cursive';
+  ctx.fillStyle = '#5a3d7a';
+  ctx.fillText(R.icon + ' ' + R.name, 26, 80);
 
   ctx.fillStyle = 'rgba(40,25,70,.55)';
   ctx.beginPath(); ctx.roundRect(14, H - 58, 400, 46, 14); ctx.fill();
@@ -540,11 +854,47 @@ function drawHUD() {
   }
 }
 
+function drawBanner() {
+  if (!banner || banner.t <= 0) return;
+  const R = REALMS[realm];
+  const inT = 3 - banner.t;
+  const a = Math.min(1, banner.t / .8) * Math.min(1, inT / .25);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 44px "Chalkboard SE","Comic Sans MS",cursive';
+  ctx.lineWidth = 7; ctx.strokeStyle = '#8a4fff'; ctx.lineJoin = 'round';
+  ctx.strokeText(R.icon + '  ' + R.name + '  ' + R.icon, W / 2, H * .3 - (1 - a) * 20);
+  ctx.fillStyle = '#fff';
+  ctx.fillText(R.icon + '  ' + R.name + '  ' + R.icon, W / 2, H * .3 - (1 - a) * 20);
+  ctx.restore();
+  ctx.textAlign = 'left';
+}
+
+function drawWeather() {
+  if (REALMS[realm].snow) {
+    for (let i = 0; i < 60; i++) {
+      const x = (i * 137 + t * 45) % W, y = (i * 89 + t * 70) % H;
+      ctx.fillStyle = 'rgba(255,255,255,.8)';
+      ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 7); ctx.fill();
+    }
+  }
+  if (realm === 4) {
+    for (let i = 0; i < 20; i++) {
+      const x = (i * 173 + t * 22) % W;
+      const y = 120 + (i * 97) % 300 + Math.sin(t * 2 + i * 1.3) * 14;
+      const a = .3 + .7 * Math.abs(Math.sin(t * 3 + i * 2.1));
+      ctx.fillStyle = `rgba(255,230,120,${a})`;
+      ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill();
+    }
+  }
+}
+
 function overlay(lines) {
   ctx.fillStyle = 'rgba(35,20,60,.55)';
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = 'rgba(255,255,255,.92)';
-  ctx.beginPath(); ctx.roundRect(W / 2 - 310, H / 2 - 165, 620, 330, 24); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(W / 2 - 310, H / 2 - 175, 620, 350, 24); ctx.fill();
   ctx.textAlign = 'center';
   lines.forEach(([txt, size, col, dy]) => {
     ctx.font = size + 'px "Chalkboard SE","Comic Sans MS",cursive';
@@ -557,9 +907,15 @@ function overlay(lines) {
 function draw() {
   drawSky();
   for (const b of balloons) drawBalloon(b);
+  for (const d of deco) drawDeco(d);
   drawGround();
   for (const c of clouds) drawCloud(c);
   for (const it of items) if (!it.got) drawItem(it);
+  for (const f of fishies) {
+    ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(Math.atan2(f.vy, world) * .5);
+    drawFish(0, 0); ctx.restore();
+  }
+  for (const p of pumps) drawPumpkin(p);
   drawCat();
   for (const p of parts) {
     ctx.globalAlpha = Math.max(0, p.life * 2);
@@ -574,22 +930,26 @@ function draw() {
     ctx.fillText(p.txt, p.x, p.y);
     ctx.globalAlpha = 1;
   }
+  drawWeather();
   drawHUD();
+  drawBanner();
 
   if (state === 'menu') overlay([
-    ['🦄 KOCIOROŻEC', 44, '#8a4fff', -115],
-    ['⬅️ ➡️ ruch   •   ⬆️ / SPACJA skok', 22, '#5a3d7a', -62],
-    ['🐟 Zbieraj kocie jedzonko = punkty', 22, '#e0509a', -26],
-    ['⭐ Gwiazdki = moc latania (kliknij ★ lub F)', 22, '#e8a12c', 6],
-    ['🌈 Tęczowa chmurka to pułapka — zjeżdżasz!', 22, '#e05d5d', 38],
-    ['   Ale gwiazdka może Cię uratować! ⭐', 20, '#e8a12c', 66],
-    ['Naciśnij SPACJĘ, żeby zacząć', 26, '#8a4fff', 115],
+    ['🦄 KOCIOROŻEC', 42, '#8a4fff', -125],
+    ['⬅️ ➡️ ruch   •   ⬆️ / SPACJA skok', 21, '#5a3d7a', -74],
+    ['🐟 Zbieraj kocie jedzonko = punkty', 21, '#e0509a', -42],
+    ['⭐ Gwiazdki = moc latania (kliknij ★ lub F)', 21, '#e8a12c', -10],
+    ['🌈 Tęczowa chmurka to pułapka — zjeżdżasz!', 21, '#e05d5d', 22],
+    ['   Ale gwiazdka może Cię uratować! ⭐', 19, '#e8a12c', 50],
+    ['🗺️ Punkty odblokowują nowe krainy!', 20, '#4fb98a', 84],
+    ['Naciśnij SPACJĘ, żeby zacząć', 25, '#8a4fff', 128],
   ]);
   else if (state === 'over') overlay([
-    ['Ojej! Kociorożec zjechał w dół 😿', 34, '#e05d5d', -100],
-    ['🐟 Punkty: ' + score, 30, '#5a3d7a', -40],
-    [score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 24, '#e0509a', 4],
-    ['Naciśnij SPACJĘ, żeby zagrać znowu', 24, '#8a4fff', 80],
+    ['Ojej! Kociorożec zjechał w dół 😿', 33, '#e05d5d', -115],
+    ['🐟 Punkty: ' + score, 30, '#5a3d7a', -62],
+    [REALMS[realm].icon + ' Kraina: ' + REALMS[realm].name, 22, '#8a4fff', -20],
+    [score >= 150 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
+    ['Naciśnij SPACJĘ, żeby zagrać znowu', 24, '#8a4fff', 90],
   ]);
 }
 
