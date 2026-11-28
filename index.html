@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Kociorozec v1.2 -->
+<!-- Kociorozec v1.3 -->
 <html lang="pl">
 <head>
 <meta charset="UTF-8">
@@ -39,15 +39,92 @@ const RAIN = ['#ff5d6c', '#ffb14d', '#ffe74d', '#6fdc73', '#5db9ff', '#b78cff'];
 const GRAV = 1900, JUMPV = -740, MOVE = 280, FEET = 20, MAXSTARS = 10;
 const LANES = [210, 290, 370];
 const FOODS = ['fish', 'milk', 'leg', 'bowl'];
-const VERSION = '1.2';
+const VERSION = '1.3';
+const STR = {
+  pl: {
+    score: 'Punkty: ',
+    flying: s => 'LECIMY! ' + s + 's',
+    starHint: 'kliknij ★ albo F = latanie',
+    pressF: 'Naciśnij F! ⭐',
+    controls: '⬅️ ➡️ ruch   •   ⬆️ / SPACJA skok',
+    food: '🐟 Zbieraj kocie jedzonko = punkty',
+    stars: '⭐ Gwiazdki = moc latania (kliknij ★ lub F)',
+    trap: '🌈 Tęczowa chmurka to pułapka — zjeżdżasz!',
+    rescue: '   Ale gwiazdka może Cię uratować! ⭐',
+    realms: '🗺️ Punkty odblokowują nowe krainy!',
+    start: 'Naciśnij SPACJĘ, żeby zacząć',
+    credit: '(c) 2026 - Ola - lat 8 3/4 - wykorzystałam AI',
+    over: 'Ojej! Kociorożec zjechał w dół 😿',
+    kraina: 'Kraina: ',
+    all: 'Zwiedziłaś wszystkie krainy! 🏆',
+    super: 'Jesteś super! 🌟',
+    bravo: 'Brawo! 🎉',
+    retry: 'Spróbuj jeszcze raz!',
+    again: 'Naciśnij SPACJĘ, żeby zagrać znowu',
+    breakTitle: '🧘 Przerwa na zdrowie!',
+    break1: 'Za długo siedzisz przy komputerze —',
+    break2: 'to niezdrowe dla kotków i ludzi!',
+    breakBack: m => 'Wróć za ' + m + ' min 🐾',
+    breakTip: 'popatrz w dal, rozciągnij się, wypij wody',
+    tenmin: '🧘  Już 10 minut! Po tej rundce — przerwa',
+  },
+  en: {
+    score: 'Points: ',
+    flying: s => 'FLYING! ' + s + 's',
+    starHint: 'click ★ or press F = fly',
+    pressF: 'Press F! ⭐',
+    controls: '⬅️ ➡️ move   •   ⬆️ / SPACE jump',
+    food: '🐟 Collect cat snacks = points',
+    stars: '⭐ Stars = flying power (click ★ or press F)',
+    trap: '🌈 A rainbow cloud is a trap — you slide off!',
+    rescue: '   But a star can rescue you! ⭐',
+    realms: '🗺️ Points unlock new lands!',
+    start: 'Press SPACE to start',
+    credit: '(c) 2026 - Ola - 8 3/4 yrs old - made with AI',
+    over: 'Oh no! Caticorn slid down 😿',
+    kraina: 'Land: ',
+    all: 'You visited all the lands! 🏆',
+    super: 'You are awesome! 🌟',
+    bravo: 'Well done! 🎉',
+    retry: 'Try again!',
+    again: 'Press SPACE to play again',
+    breakTitle: '🧘 Healthy break!',
+    break1: 'You have been at the computer too long —',
+    break2: 'that is not healthy for kitties and people!',
+    breakBack: m => 'Come back in ' + m + ' min 🐾',
+    breakTip: 'look into the distance, stretch, drink water',
+    tenmin: '🧘  10 minutes already! Break after this round',
+  },
+};
+let LANG = 'pl', S = STR.pl;
+const rname = R => LANG === 'en' ? (R.nameEn || R.name) : R.name;
+function setLang(l) {
+  LANG = STR[l] ? l : 'pl';
+  S = STR[LANG];
+  document.title = LANG === 'en' ? 'Caticorn – Ola’s game' : 'Kociorożec – gra Oli';
+}
+{
+  const urlLang = new URLSearchParams(location.search).get('lang');
+  if (urlLang) setLang(urlLang);
+  else {
+    let saved = null;
+    try { saved = localStorage.getItem('kocio_lang'); } catch (e) {}
+    if (saved) setLang(saved);
+    else if (!navigator.language || !navigator.language.startsWith('pl')) setLang('en');
+  }
+}
+function toggleLang() {
+  setLang(LANG === 'pl' ? 'en' : 'pl');
+  try { localStorage.setItem('kocio_lang', LANG); } catch (e) {}
+}
 const REALMS = [
-  { name: 'Chmurkowa Łąka', icon: '☁️', sky: ['#7ec8ff', '#b8e6ff', '#ffe4f1'], trap: .16, speed: 0, deco: [] },
-  { name: 'Dżungla Detektywów', icon: '🌴', sky: ['#3fae7f', '#9fe0ac', '#fff3b0'], trap: .17, speed: 15, moving: .4, steak: true, deco: ['palm', 'giraffe', 'lion'] },
-  { name: 'Nad Jeziorem', icon: '🐟', sky: ['#5aa8f0', '#a8d4ff', '#e0f4ff'], trap: .19, speed: 30, moving: .5, cloudW: .82, jfish: true, deco: ['reeds'] },
-  { name: 'Lodowy Klif', icon: '❄️', sky: ['#2c3a7c', '#5a7fc0', '#a8c8ef'], trap: .21, speed: 45, moving: .4, icy: .55, snow: true, deco: ['pine', 'iceberg'] },
-  { name: 'Nocna Kraina', icon: '🌙', sky: ['#160f3d', '#33245f', '#5a3f8f'], trap: .23, speed: 60, moving: .5, pumps: true, deco: ['tree', 'tree'] },
-  { name: 'Kraina Marzeń', icon: '🦄', sky: ['#b06ab3', '#e8a0d8', '#ffd9f0'], trap: .25, speed: 80, moving: .55, pumps: true, steak: true, deco: ['palm', 'tree'] },
-  { name: 'Mistrzowska Kraina', icon: '🏆', sky: ['#0d0a2a', '#241a4d', '#46307a'], trap: .27, speed: 100, moving: .6, icy: .35, pumps: true, snow: true, deco: ['tree', 'iceberg'] },
+  { name: 'Chmurkowa Łąka', nameEn: 'Cloudy Meadow', icon: '☁️', sky: ['#7ec8ff', '#b8e6ff', '#ffe4f1'], trap: .16, speed: 0, deco: [] },
+  { name: 'Dżungla Detektywów', nameEn: "Detectives' Jungle", icon: '🌴', sky: ['#3fae7f', '#9fe0ac', '#fff3b0'], trap: .17, speed: 15, moving: .4, steak: true, deco: ['palm', 'giraffe', 'lion'] },
+  { name: 'Nad Jeziorem', nameEn: 'Lakeside', icon: '🐟', sky: ['#5aa8f0', '#a8d4ff', '#e0f4ff'], trap: .19, speed: 30, moving: .5, cloudW: .82, jfish: true, deco: ['reeds'] },
+  { name: 'Lodowy Klif', nameEn: 'Icy Cliff', icon: '❄️', sky: ['#2c3a7c', '#5a7fc0', '#a8c8ef'], trap: .21, speed: 45, moving: .4, icy: .55, snow: true, deco: ['pine', 'iceberg'] },
+  { name: 'Nocna Kraina', nameEn: 'Night Land', icon: '🌙', sky: ['#160f3d', '#33245f', '#5a3f8f'], trap: .23, speed: 60, moving: .5, pumps: true, deco: ['tree', 'tree'] },
+  { name: 'Kraina Marzeń', nameEn: 'Dream Land', icon: '🦄', sky: ['#b06ab3', '#e8a0d8', '#ffd9f0'], trap: .25, speed: 80, moving: .55, pumps: true, steak: true, deco: ['palm', 'tree'] },
+  { name: 'Mistrzowska Kraina', nameEn: 'Master Land', icon: '🏆', sky: ['#0d0a2a', '#241a4d', '#46307a'], trap: .27, speed: 100, moving: .6, icy: .35, pumps: true, snow: true, deco: ['tree', 'iceberg'] },
 ];
 const THRESH = [12, 25, 35, 50, 75, 100];
 const realmOf = s => { let r = 0; for (const th of THRESH) if (s >= th) r++; return r; };
@@ -181,7 +258,7 @@ function update(dt) {
   t += dt;
   const r = realmOf(score);
   if (r !== realm) {
-    realm = r; banner = { t: 3, txt: REALMS[r].icon + '  ' + REALMS[r].name + '  ' + REALMS[r].icon };
+    realm = r; banner = { t: 3, txt: REALMS[r].icon + '  ' + rname(REALMS[r]) + '  ' + REALMS[r].icon };
     fanfare(); burst(cat.x, cat.y - 40, '#ffd54d', 18);
   }
   if (banner) banner.t -= dt;
@@ -192,7 +269,7 @@ function update(dt) {
   if (played >= 600 && !breakUntil) {
     breakUntil = Date.now() + 30 * 60e3;
     storeSet('break', breakUntil);
-    banner = { t: 5, txt: '🧘  Już 10 minut! Po tej rundce — przerwa' };
+    banner = { t: 5, txt: S.tenmin };
   }
   const R = REALMS[realm];
   world = Math.min(240, 130 + t * 2.2 + R.speed);
@@ -837,13 +914,13 @@ function drawHUD() {
   ctx.font = '24px "Chalkboard SE","Comic Sans MS",cursive';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#5a3d7a';
-  ctx.fillText('🐟 Punkty: ' + score, 30, 36);
+  ctx.fillText('🐟 ' + S.score + score, 30, 36);
 
   ctx.fillStyle = 'rgba(255,255,255,.65)';
   ctx.beginPath(); ctx.roundRect(14, 64, 240, 30, 10); ctx.fill();
   ctx.font = '16px "Chalkboard SE","Comic Sans MS",cursive';
   ctx.fillStyle = '#5a3d7a';
-  ctx.fillText(R.icon + ' ' + R.name, 26, 80);
+  ctx.fillText(R.icon + ' ' + rname(R), 26, 80);
 
   ctx.fillStyle = 'rgba(40,25,70,.55)';
   ctx.beginPath(); ctx.roundRect(14, H - 58, 400, 46, 14); ctx.fill();
@@ -858,7 +935,7 @@ function drawHUD() {
   }
   ctx.font = '15px "Chalkboard SE","Comic Sans MS",cursive';
   ctx.fillStyle = '#fff';
-  ctx.fillText(flyT > 0 ? 'LECIMY! ' + flyT.toFixed(1) + 's' : 'kliknij ★ albo F = latanie', 14, H - 68);
+  ctx.fillText(flyT > 0 ? S.flying(flyT.toFixed(1)) : S.starHint, 14, H - 68);
 
   if (flyT > 0) {
     ctx.fillStyle = 'rgba(255,213,77,.9)';
@@ -868,7 +945,7 @@ function drawHUD() {
   if (cat.slip > 0 && stars > 0) {
     ctx.font = 'bold 22px "Chalkboard SE","Comic Sans MS",cursive';
     ctx.fillStyle = Math.sin(t * 14) > 0 ? '#ffd54d' : '#fff';
-    ctx.fillText('Naciśnij F! ⭐', cat.x - 55, cat.y - 80);
+    ctx.fillText(S.pressF, cat.x - 55, cat.y - 80);
   }
 }
 
@@ -906,6 +983,15 @@ function drawWeather() {
       ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill();
     }
   }
+}
+
+function drawLangPill() {
+  ctx.fillStyle = 'rgba(255,255,255,.85)';
+  ctx.beginPath(); ctx.roundRect(W - 100, 14, 86, 34, 12); ctx.fill();
+  ctx.font = '17px "Chalkboard SE","Comic Sans MS",cursive';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#5a3d7a';
+  ctx.fillText(LANG === 'pl' ? '🇬🇧 EN' : '🇵🇱 PL', W - 82, 32);
 }
 
 function overlay(lines) {
@@ -954,29 +1040,30 @@ function draw() {
 
   if (state === 'menu') overlay([
     ['🦄 KOCIOROŻEC', 42, '#8a4fff', -125],
-    ['⬅️ ➡️ ruch   •   ⬆️ / SPACJA skok', 21, '#5a3d7a', -74],
-    ['🐟 Zbieraj kocie jedzonko = punkty', 21, '#e0509a', -42],
-    ['⭐ Gwiazdki = moc latania (kliknij ★ lub F)', 21, '#e8a12c', -10],
-    ['🌈 Tęczowa chmurka to pułapka — zjeżdżasz!', 21, '#e05d5d', 22],
-    ['   Ale gwiazdka może Cię uratować! ⭐', 19, '#e8a12c', 50],
-    ['🗺️ Punkty odblokowują nowe krainy!', 20, '#4fb98a', 84],
-    ['Naciśnij SPACJĘ, żeby zacząć', 25, '#8a4fff', 124],
-    ['(c) 2026 - Ola - lat 8 3/4 - wykorzystałam AI  •  v' + VERSION, 14, '#9a8ab5', 152],
+    [S.controls, 21, '#5a3d7a', -74],
+    [S.food, 21, '#e0509a', -42],
+    [S.stars, 21, '#e8a12c', -10],
+    [S.trap, 21, '#e05d5d', 22],
+    [S.rescue, 19, '#e8a12c', 50],
+    [S.realms, 20, '#4fb98a', 84],
+    [S.start, 25, '#8a4fff', 124],
+    [S.credit + '  •  v' + VERSION, 14, '#9a8ab5', 152],
   ]);
   else if (state === 'over') overlay([
-    ['Ojej! Kociorożec zjechał w dół 😿', 33, '#e05d5d', -115],
-    ['🐟 Punkty: ' + score, 30, '#5a3d7a', -62],
-    [REALMS[realm].icon + ' Kraina: ' + REALMS[realm].name, 22, '#8a4fff', -20],
-    [score >= 100 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
-    ['Naciśnij SPACJĘ, żeby zagrać znowu', 24, '#8a4fff', 90],
+    [S.over, 33, '#e05d5d', -115],
+    ['🐟 ' + S.score + score, 30, '#5a3d7a', -62],
+    [REALMS[realm].icon + ' ' + S.kraina + rname(REALMS[realm]), 22, '#8a4fff', -20],
+    [score >= 100 ? S.all : score >= 10 ? S.super : score >= 5 ? S.bravo : S.retry, 22, '#e0509a', 24],
+    [S.again, 24, '#8a4fff', 90],
   ]);
   else if (state === 'break') overlay([
-    ['🧘 Przerwa na zdrowie!', 40, '#3fae7f', -95],
-    ['Za długo siedzisz przy komputerze —', 22, '#5a3d7a', -42],
-    ['to niezdrowe dla kotków i ludzi!', 22, '#5a3d7a', -16],
-    ['Wróć za ' + Math.max(1, Math.ceil((breakUntil - Date.now()) / 60000)) + ' min 🐾', 26, '#e0509a', 28],
-    ['popatrz w dal, rozciągnij się, wypij wody', 17, '#9a8ab5', 66],
+    [S.breakTitle, 40, '#3fae7f', -95],
+    [S.break1, 22, '#5a3d7a', -42],
+    [S.break2, 22, '#5a3d7a', -16],
+    [S.breakBack(Math.max(1, Math.ceil((breakUntil - Date.now()) / 60000))), 26, '#e0509a', 28],
+    [S.breakTip, 17, '#9a8ab5', 66],
   ]);
+  if (state !== 'play' && state !== 'dying') drawLangPill();
 }
 
 let last = performance.now();
@@ -1000,6 +1087,7 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
+  if (e.code === 'KeyL' && state !== 'play' && state !== 'dying') { toggleLang(); return; }
   if (state === 'menu' && (e.code === 'Space' || e.code === 'ArrowUp')) tryStart();
   else if ((state === 'over' || state === 'break') && e.code === 'Space') tryStart();
   else if (state === 'play') {
@@ -1012,6 +1100,7 @@ addEventListener('keyup', e => keys[e.code] = false);
 cv.addEventListener('pointerdown', e => {
   const r = cv.getBoundingClientRect();
   const x = (e.clientX - r.left) * W / r.width, y = (e.clientY - r.top) * H / r.height;
+  if (state !== 'play' && state !== 'dying' && x > W - 110 && y < 56) { toggleLang(); return; }
   if (state === 'menu' || state === 'over' || state === 'break') { tryStart(); return; }
   if (y > H - 64 && x < 420) fly();
   else jump();
