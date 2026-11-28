@@ -44,8 +44,11 @@ const REALMS = [
   { name: 'Nad Jeziorem', icon: '🐟', sky: ['#5aa8f0', '#a8d4ff', '#e0f4ff'], trap: .19, speed: 30, moving: .5, cloudW: .82, jfish: true, deco: ['reeds'] },
   { name: 'Lodowy Klif', icon: '❄️', sky: ['#2c3a7c', '#5a7fc0', '#a8c8ef'], trap: .21, speed: 45, moving: .4, icy: .55, snow: true, deco: ['pine', 'iceberg'] },
   { name: 'Nocna Kraina', icon: '🌙', sky: ['#160f3d', '#33245f', '#5a3f8f'], trap: .23, speed: 60, moving: .5, pumps: true, deco: ['tree', 'tree'] },
+  { name: 'Kraina Marzeń', icon: '🦄', sky: ['#b06ab3', '#e8a0d8', '#ffd9f0'], trap: .25, speed: 80, moving: .55, pumps: true, steak: true, deco: ['palm', 'tree'] },
+  { name: 'Mistrzowska Kraina', icon: '🏆', sky: ['#0d0a2a', '#241a4d', '#46307a'], trap: .27, speed: 100, moving: .6, icy: .35, pumps: true, snow: true, deco: ['tree', 'iceberg'] },
 ];
-const realmOf = s => s >= 50 ? 4 : s >= 35 ? 3 : s >= 20 ? 2 : s >= 7 ? 1 : 0;
+const THRESH = [12, 25, 35, 50, 75, 100];
+const realmOf = s => { let r = 0; for (const th of THRESH) if (s >= th) r++; return r; };
 const rnd = (a, b) => a + Math.random() * (b - a);
 
 let AC = null;
@@ -375,7 +378,7 @@ function drawSky() {
   g.addColorStop(0, R.sky[0]); g.addColorStop(.6, R.sky[1]); g.addColorStop(1, R.sky[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   if (realm === 3) drawAurora();
-  else if (realm === 4) drawNightSky();
+  else if (realm === 4 || realm === 6) drawNightSky();
   else drawSun();
 }
 
@@ -410,7 +413,7 @@ function drawGround() {
       { ctx.beginPath(); ctx.arc((i * 211) % W, FLOOR + 10 + (i * 31) % (H - FLOOR - 12), 1.8, 0, 7); ctx.fill(); }
     return;
   }
-  const dark = realm === 4, jungle = realm === 1;
+  const dark = realm === 4 || realm === 6, jungle = realm === 1;
   const g = ctx.createLinearGradient(0, FLOOR, 0, H);
   g.addColorStop(0, dark ? '#1d3a2a' : jungle ? '#3f9e56' : '#9fe89a');
   g.addColorStop(1, dark ? '#0d2018' : jungle ? '#1e6b34' : '#43a24e');
@@ -950,7 +953,7 @@ function draw() {
     ['Ojej! Kociorożec zjechał w dół 😿', 33, '#e05d5d', -115],
     ['🐟 Punkty: ' + score, 30, '#5a3d7a', -62],
     [REALMS[realm].icon + ' Kraina: ' + REALMS[realm].name, 22, '#8a4fff', -20],
-    [score >= 50 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
+    [score >= 100 ? 'Zwiedziłaś wszystkie krainy! 🏆' : score >= 10 ? 'Jesteś super! 🌟' : score >= 5 ? 'Brawo! 🎉' : 'Spróbuj jeszcze raz!', 22, '#e0509a', 24],
     ['Naciśnij SPACJĘ, żeby zagrać znowu', 24, '#8a4fff', 90],
   ]);
 }
